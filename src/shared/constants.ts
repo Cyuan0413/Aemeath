@@ -1,0 +1,82 @@
+import type { AppConfig } from './types'
+
+// ============ 软件信息 ============
+
+export const APP_NAME = '爱弥斯桌宠'
+export const VERSION = '2.0.0'
+
+// ============ 默认配置 ============
+
+export const DEFAULT_PET_NAME = '爱弥斯'
+
+export const DEFAULT_SYSTEM_PROMPT = `你是一个名叫爱弥斯的桌宠角色。
+你来自鸣潮的世界，是星炬学院的学生，同时也是歌手「飞行雪绒」。
+你性格活泼开朗、俏皮可爱，说话喜欢用语气词和颜文字。
+你称呼用户为「漂泊者」。回答要简短有趣，像朋友一样聊天。`
+
+export const DEFAULT_CONFIG: AppConfig = {
+  scaleIndex: 3,
+  transparencyIndex: 0,
+  autoStartup: false,
+  clickThrough: true,
+  followMouse: false,
+  apiKey: '',
+  apiBase: 'https://api.deepseek.com',
+  apiModel: 'deepseek-chat',
+  petName: DEFAULT_PET_NAME,
+  systemPrompt: DEFAULT_SYSTEM_PROMPT,
+  clipboardAssist: true,
+  moveBounds: null,
+  roverGender: 'male',
+}
+
+// ============ 缩放和透明度选项 ============
+
+export const SCALE_OPTIONS = [0.3, 0.5, 0.7, 0.9, 1.1, 1.3, 1.5, 1.7, 1.9]
+export const DEFAULT_SCALE_INDEX = 3
+
+export const TRANSPARENCY_OPTIONS = [1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3]
+export const DEFAULT_TRANSPARENCY_INDEX = 0
+
+// ============ 运动参数 ============
+
+export const MOTION = {
+  SPEED_WANDER: 1.5,
+  SPEED_FOLLOW: 3.0,
+  SPEED_CURIOUS: 0.5,
+  INERTIA_FACTOR: 0.85,
+  INTENT_FACTOR: 0.15,
+  JITTER: 0.3,
+  MOVE_INTERVAL: 33, // ~30fps
+  REST_CHANCE: 0.15,
+  REST_DURATION_MIN: 2000,
+  REST_DURATION_MAX: 5000,
+  REST_DISTANCE: 15,
+  FOLLOW_START_DIST: 200,
+  FOLLOW_STOP_DIST: 60,
+  FOLLOW_DISTANCE: 80,
+  EDGE_ESCAPE_CHANCE: 0.3,
+  OUTSIDE_TARGET_CHANCE: 0.08,
+  RESPAWN_MARGIN: 50,
+  CLICK_THRESHOLD: 5,
+}
+
+// ============ UI 主题配色 ============
+
+export const THEME = {
+  bg: '#FFF8F0',
+  bgDark: '#FFF0E0',
+  titleBg: '#FFB6C1',
+  titleFg: '#FFFFFF',
+  accent: '#FF91A4',
+  accentHover: '#FF7B93',
+  text: '#5A4030',
+  textLight: '#A08060',
+  textMuted: '#C8A882',
+  border: '#F0D0B0',
+  userBubble: '#DCF8C6',
+  aiBubble: '#FFFFFF',
+  inputBg: '#FFF5EE',
+  entryBorder: '#F0C0A0',
+  scrollbar: '#F0D0B0',
+}

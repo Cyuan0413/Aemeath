@@ -1,0 +1,20 @@
+:root {
+  --bg: #FFF8F0;
+  --bg-dark: #FFF0E0;
+  --title-bg: #FFB6C1;
+  --title-fg: #FFFFFF;
+  --accent: #FF91A4;
+  --accent-hover: #FF7B93;
+  --text: #5A4030;
+  --text-light: #A08060;
+  --text-muted: #C8A882;
+  --border: #F0D0B0;
+  --user-bubble: #DCF8C6;
+  --ai-bubble: #FFFFFF;
+  --input-bg: #FFF5EE;
+  --entry-border: #F0C0A0;
+  --scrollbar: #F0D0B0;
+  --shadow: rgba(200, 168, 130, 0.3);
+  --radius: 12px;
+  --radius-sm: 8px;
+}
