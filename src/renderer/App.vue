@@ -1,106 +1,78 @@
 <template>
   <div id="app-root">
-    <!-- 桌宠主视图 -->
-    <PetView
-      @open-chat="openChat"
-      @open-context-menu="showContextMenu"
-    />
-
-    <!-- 右键菜单 -->
-    <ContextMenu
-      ref="contextMenuRef"
-      @action="handleMenuAction"
-    />
-
-    <!-- 聊天对话框 -->
-    <ChatDialog ref="chatDialogRef" />
-
-    <!-- 设置面板 -->
-    <SettingsDialog ref="settingsDialogRef" />
-
-    <!-- 关于窗口 -->
-    <AboutDialog ref="aboutDialogRef" />
-
-    <!-- 活动范围选择 -->
-    <AreaSelector
-      ref="areaSelectorRef"
-      @selected="handleAreaSelected"
-      @cancelled="handleAreaCancelled"
-    />
+    <PetView ref="petViewRef" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import type { MoveBounds } from '../shared/types'
-import AboutDialog from './about/AboutDialog.vue'
-import AreaSelector from './area/AreaSelector.vue'
-import ChatDialog from './chat/ChatDialog.vue'
 import { useConfig } from './composables/useConfig'
-import ContextMenu from './menu/ContextMenu.vue'
 import PetView from './pet/PetView.vue'
-import SettingsDialog from './settings/SettingsDialog.vue'
 
 const { config, setConfigValue, loadConfig } = useConfig()
+const petViewRef = ref<InstanceType<typeof PetView>>()
 
-const contextMenuRef = ref<InstanceType<typeof ContextMenu>>()
-const chatDialogRef = ref<InstanceType<typeof ChatDialog>>()
-const settingsDialogRef = ref<InstanceType<typeof SettingsDialog>>()
-const aboutDialogRef = ref<InstanceType<typeof AboutDialog>>()
-const areaSelectorRef = ref<InstanceType<typeof AreaSelector>>()
+// ---- 监听跨窗口事件 ----
+let unsubMenuAction: (() => void) | null = null
+let unsubConfigChanged: (() => void) | null = null
+let unsubAreaSelected: (() => void) | null = null
+let unsubTray: (() => void) | null = null
 
-function openChat() {
-  chatDialogRef.value?.open()
-}
-
-function showContextMenu(event: MouseEvent) {
-  contextMenuRef.value?.show(event)
-}
-
-function handleMenuAction(action: string) {
+async function handleAction(action: string) {
+  const bounds = await window.bridge.getWindowBounds()
   switch (action) {
     case 'chat':
-      chatDialogRef.value?.open()
+      await window.bridge.openChatWindow(bounds)
       break
     case 'settings':
-      settingsDialogRef.value?.open()
+      await window.bridge.openSettingsWindow(bounds)
       break
     case 'about':
-      aboutDialogRef.value?.open()
+      await window.bridge.openAboutWindow(bounds)
       break
     case 'area-select':
-      areaSelectorRef.value?.open()
+      await window.bridge.openAreaSelectorWindow()
+      break
+    case 'context-menu':
+      await window.bridge.openContextMenu(bounds)
       break
   }
 }
 
-async function handleAreaSelected(bounds: MoveBounds) {
-  await setConfigValue('moveBounds', bounds)
-}
-
-function handleAreaCancelled() {
-  // 取消选择，无需操作
-}
-
-// 监听托盘事件
-let unsubTray: (() => void) | null = null
-
 onMounted(async () => {
   await loadConfig()
 
-  unsubTray = window.electronAPI.onTrayAction((action: string) => {
+  // 菜单窗口发来的操作
+  unsubMenuAction = await window.bridge.onEvent('menu-action', (e: any) => {
+    handleAction(e.payload.action)
+  }) as any
+
+  // 配置变更（从设置/菜单窗口）
+  unsubConfigChanged = await window.bridge.onEvent('config-changed', () => {
+    loadConfig()
+  }) as any
+
+  // 活动范围选择结果
+  unsubAreaSelected = await window.bridge.onEvent('area-selected', (e: any) => {
+    const bounds = e.payload as MoveBounds
+    setConfigValue('moveBounds', bounds)
+  }) as any
+
+  // 托盘事件
+  unsubTray = window.bridge.onTrayAction((action: string) => {
     switch (action) {
       case 'open-chat':
-        openChat()
+        handleAction('chat')
         break
       case 'open-settings':
-        settingsDialogRef.value?.open()
+        handleAction('settings')
         break
       case 'open-about':
-        aboutDialogRef.value?.open()
+        handleAction('about')
         break
       case 'area-select':
-        areaSelectorRef.value?.open()
+        handleAction('area-select')
         break
       case 'refresh-config':
         loadConfig()
@@ -110,6 +82,9 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  ;(unsubMenuAction as any)?.()
+  ;(unsubConfigChanged as any)?.()
+  ;(unsubAreaSelected as any)?.()
   unsubTray?.()
 })
 </script>

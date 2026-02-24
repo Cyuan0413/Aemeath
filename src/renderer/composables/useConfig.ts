@@ -10,7 +10,7 @@ export function useConfig() {
 
   async function loadConfig() {
     try {
-      const all = await window.electronAPI.configGetAll()
+      const all = await window.bridge.configGetAll()
       config.value = { ...DEFAULT_CONFIG, ...all } as AppConfig
       loaded = true
     } catch (e) {
@@ -21,7 +21,7 @@ export function useConfig() {
 
   async function setConfigValue<K extends keyof AppConfig>(key: K, value: AppConfig[K]) {
     config.value[key] = value
-    await window.electronAPI.configSet(key, value)
+    await window.bridge.configSet(key, value)
   }
 
   onMounted(() => {

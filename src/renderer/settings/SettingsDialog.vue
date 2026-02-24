@@ -37,9 +37,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import ApiTab from './ApiTab.vue'
-import RoleTab from './RoleTab.vue'
+import { ref } from 'vue';
+import ApiTab from './ApiTab.vue';
+import RoleTab from './RoleTab.vue';
+
+const emit = defineEmits<{
+  (e: 'closed'): void
+}>()
 
 const visible = ref(false)
 const currentTab = ref<'api' | 'role'>('api')
@@ -50,6 +54,7 @@ function open() {
 
 function close() {
   visible.value = false
+  emit('closed')
 }
 
 defineExpose({ open, close })
@@ -66,7 +71,6 @@ defineExpose({ open, close })
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.1);
 }
 
 .settings-dialog {

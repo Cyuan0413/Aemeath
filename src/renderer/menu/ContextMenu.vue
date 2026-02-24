@@ -4,14 +4,14 @@
       v-if="visible"
       class="context-menu-overlay"
       @click="close"
-      @contextmenu.prevent="close"
+      @contextmenu.prevent="onOverlayContextMenu"
     >
       <div
         class="context-menu"
         :style="{ left: `${x}px`, top: `${y}px` }"
         @click.stop
       >
-        <div class="menu-item" @click="emit('action', 'chat')">
+        <div class="menu-item" @click="emitAction('chat')">
           💬 聊天
         </div>
         <div class="menu-separator"></div>
@@ -56,7 +56,7 @@
 
         <div class="menu-separator"></div>
 
-        <div class="menu-item" @click="emit('action', 'area-select')">
+        <div class="menu-item" @click="emitAction('area-select')">
           🎯 设置活动范围
         </div>
         <div class="menu-item" @click="resetArea">
@@ -65,10 +65,10 @@
 
         <div class="menu-separator"></div>
 
-        <div class="menu-item" @click="emit('action', 'settings')">
+        <div class="menu-item" @click="emitAction('settings')">
           ⚙ 设置
         </div>
-        <div class="menu-item" @click="emit('action', 'about')">
+        <div class="menu-item" @click="emitAction('about')">
           ℹ 关于
         </div>
 
@@ -97,48 +97,126 @@ const showSub = ref('')
 const scaleOptions = SCALE_OPTIONS
 const transparencyOptions = TRANSPARENCY_OPTIONS
 
+let savedBounds: { x: number; y: number; width: number; height: number } | null = null
+let justOpened = false
+
 const emit = defineEmits<{
   (e: 'action', action: string): void
+  (e: 'closed', hasAction: boolean): void
 }>()
 
-function show(event: MouseEvent) {
-  x.value = event.clientX
-  y.value = event.clientY
+async function show(_event: MouseEvent) {
+  // 保存当前窗口尺寸，用于关闭时恢复
+  savedBounds = await window.bridge.getWindowBounds()
+  const screenBounds = await window.bridge.getScreenBounds()
+
+  // 菜单大约需要 220×420 空间（含子菜单余量）
+  const menuW = 220
+  const menuH = 420
+
+  // 宠物在屏幕上的中心点（flex 居中，所以是窗口中心）
+  const petCenterX = savedBounds.x + savedBounds.width / 2
+  const petCenterY = savedBounds.y + savedBounds.height / 2
+  const petHalfW = savedBounds.width / 2
+  const petHalfH = savedBounds.height / 2
+
+  // 菜单紧贴宠物右侧（空 4px 间距），如果右侧放不下则贴左侧
+  let menuScreenX = petCenterX + petHalfW + 4
+  if (menuScreenX + menuW > screenBounds.right) {
+    menuScreenX = petCenterX - petHalfW - menuW - 4
+  }
+  // 菜单顶部与宠物顶部对齐，如果超出底部则上移
+  let menuScreenY = petCenterY - petHalfH
+  if (menuScreenY + menuH > screenBounds.bottom) {
+    menuScreenY = screenBounds.bottom - menuH
+  }
+  if (menuScreenY < screenBounds.top) {
+    menuScreenY = screenBounds.top
+  }
+
+  // 窗口以宠物中心为基准对称扩展，确保能容纳菜单
+  const halfW = Math.max(
+    petHalfW,
+    petCenterX - menuScreenX,
+    (menuScreenX + menuW) - petCenterX,
+  )
+  const halfH = Math.max(
+    petHalfH,
+    petCenterY - menuScreenY,
+    (menuScreenY + menuH) - petCenterY,
+  )
+
+  const newWidth = Math.ceil(halfW * 2)
+  const newHeight = Math.ceil(halfH * 2)
+  const newX = Math.round(petCenterX - halfW)
+  const newY = Math.round(petCenterY - halfH)
+
+  await window.bridge.setWindowBounds({
+    x: newX,
+    y: newY,
+    width: newWidth,
+    height: newHeight,
+  })
+
+  // 菜单在新窗口内的相对位置
+  x.value = menuScreenX - newX
+  y.value = menuScreenY - newY
   visible.value = true
+
+  // 防止右键松开时触发的 contextmenu 事件立即关闭菜单
+  justOpened = true
+  setTimeout(() => { justOpened = false }, 400)
 }
 
-function close() {
+function onOverlayContextMenu() {
+  if (justOpened) return
+  close()
+}
+
+async function close(withAction = false) {
   visible.value = false
   showSub.value = ''
+
+  // 恢复窗口到原始尺寸
+  if (savedBounds) {
+    await window.bridge.setWindowBounds(savedBounds)
+    savedBounds = null
+  }
+  emit('closed', withAction)
 }
 
-function setScale(index: number) {
-  setConfigValue('scaleIndex', index)
-  close()
+async function emitAction(action: string) {
+  await close(true)
+  emit('action', action)
+}
+
+async function setScale(index: number) {
+  await setConfigValue('scaleIndex', index)
+  await close()
 }
 
 async function setTransparency(index: number) {
   await setConfigValue('transparencyIndex', index)
   const opacity = TRANSPARENCY_OPTIONS[index]
-  await window.electronAPI.setOpacity(opacity)
-  close()
+  await window.bridge.setOpacity(opacity)
+  await close()
 }
 
 async function toggleClipboard() {
   const newVal = !config.value.clipboardAssist
   await setConfigValue('clipboardAssist', newVal)
-  await window.electronAPI.setClipboardEnabled(newVal)
-  close()
+  await window.bridge.setClipboardEnabled(newVal)
+  await close()
 }
 
 async function resetArea() {
-  await window.electronAPI.resetArea()
+  await window.bridge.resetArea()
   await setConfigValue('moveBounds', null)
-  close()
+  await close()
 }
 
 async function quit() {
-  await window.electronAPI.quit()
+  await window.bridge.quit()
 }
 
 defineExpose({ show, close })

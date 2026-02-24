@@ -81,7 +81,7 @@ async function endDraw(e: MouseEvent) {
 
   // 获取窗口位置来转换坐标到屏幕坐标
   try {
-    const winBounds = await window.electronAPI.getWindowBounds()
+    const winBounds = await window.bridge.getWindowBounds()
     const bounds: MoveBounds = {
       left: winBounds.x + rect.x,
       top: winBounds.y + rect.y,

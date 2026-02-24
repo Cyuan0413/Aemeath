@@ -26,8 +26,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { VERSION } from '../../shared/constants'
+import { ref } from 'vue';
+import { VERSION } from '../../shared/constants';
+
+const emit = defineEmits<{
+  (e: 'closed'): void
+}>()
 
 const visible = ref(false)
 const version = VERSION
@@ -39,6 +43,7 @@ function open() {
 
 function close() {
   visible.value = false
+  emit('closed')
 }
 
 defineExpose({ open, close })
@@ -55,7 +60,6 @@ defineExpose({ open, close })
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.1);
 }
 
 .about-dialog {

@@ -30,10 +30,21 @@ export const DEFAULT_CONFIG: AppConfig = {
   roverGender: 'male',
 }
 
+// ============ 宠物窗口 ============
+
+export const PET_BASE_SIZE = 120
+export const PET_WINDOW_PADDING = 40
+
 // ============ 缩放和透明度选项 ============
 
 export const SCALE_OPTIONS = [0.3, 0.5, 0.7, 0.9, 1.1, 1.3, 1.5, 1.7, 1.9]
 export const DEFAULT_SCALE_INDEX = 3
+
+/** 根据缩放索引计算宠物窗口应有的像素尺寸 */
+export function calcPetWindowSize(scaleIndex: number): number {
+  const scale = SCALE_OPTIONS[scaleIndex] ?? SCALE_OPTIONS[DEFAULT_SCALE_INDEX]
+  return Math.ceil(PET_BASE_SIZE * scale) + PET_WINDOW_PADDING
+}
 
 export const TRANSPARENCY_OPTIONS = [1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3]
 export const DEFAULT_TRANSPARENCY_INDEX = 0
@@ -41,13 +52,13 @@ export const DEFAULT_TRANSPARENCY_INDEX = 0
 // ============ 运动参数 ============
 
 export const MOTION = {
-  SPEED_WANDER: 1.5,
-  SPEED_FOLLOW: 3.0,
-  SPEED_CURIOUS: 0.5,
-  INERTIA_FACTOR: 0.85,
-  INTENT_FACTOR: 0.15,
-  JITTER: 0.3,
-  MOVE_INTERVAL: 33, // ~30fps
+  SPEED_WANDER: 3.0,       // ×2 补偿 tick 间隔翻倍
+  SPEED_FOLLOW: 6.0,       // ×2
+  SPEED_CURIOUS: 1.0,      // ×2
+  INERTIA_FACTOR: 0.72,    // 0.85^2 保持等效 1 秒衰减
+  INTENT_FACTOR: 0.28,     // 1 - 0.72
+  JITTER: 0.5,             // 略增补偿
+  MOVE_INTERVAL: 66,       // ~15fps（桌宠慢速移动，15fps 足够流畅）
   REST_CHANCE: 0.15,
   REST_DURATION_MIN: 2000,
   REST_DURATION_MAX: 5000,

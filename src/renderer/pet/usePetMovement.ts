@@ -6,6 +6,7 @@ interface MovementOptions {
   onStateChange: (state: MotionState) => void
   onFlip: (flipped: boolean) => void
   getConfig: () => AppConfig
+  getWindowSize: () => number
 }
 
 export function usePetMovement(options: MovementOptions) {
@@ -17,7 +18,8 @@ export function usePetMovement(options: MovementOptions) {
   let target = { x: 0, y: 0 }
   let bounds: ScreenBounds = { left: 0, top: 0, right: 1920, bottom: 1080 }
   let moveBounds: MoveBounds | null = null
-  let moveTimer: ReturnType<typeof setInterval> | null = null
+  let moveTimer: ReturnType<typeof setTimeout> | null = null
+  let running = false // 标记运动循环是否运行中
   let restTimer: ReturnType<typeof setTimeout> | null = null
 
   function getEffectiveBounds(): ScreenBounds {
@@ -35,7 +37,7 @@ export function usePetMovement(options: MovementOptions) {
 
   async function refreshScreenBounds() {
     try {
-      bounds = await window.electronAPI.getScreenBounds()
+      bounds = await window.bridge.getScreenBounds()
     } catch {
       // 保持默认值
     }
@@ -43,8 +45,9 @@ export function usePetMovement(options: MovementOptions) {
 
   function pickRandomTarget() {
     const b = getEffectiveBounds()
-    target.x = b.left + Math.random() * (b.right - b.left - 200)
-    target.y = b.top + Math.random() * (b.bottom - b.top - 200)
+    const ws = options.getWindowSize()
+    target.x = b.left + Math.random() * (b.right - b.left - ws)
+    target.y = b.top + Math.random() * (b.bottom - b.top - ws)
   }
 
   function transition(newState: MotionState) {
@@ -73,7 +76,7 @@ export function usePetMovement(options: MovementOptions) {
     let cursorPos = { x: 0, y: 0 }
     if (cfg.followMouse && state.value !== 'wander') {
       try {
-        cursorPos = await window.electronAPI.getCursorPosition()
+        cursorPos = await window.bridge.getCursorPosition()
       } catch {}
     }
 
@@ -149,21 +152,22 @@ export function usePetMovement(options: MovementOptions) {
     position.value.x += velocity.value.x
     position.value.y += velocity.value.y
 
-    // 边界检测
+    // 边界检测（用实际窗口尺寸而非硬编码值）
+    const ws = options.getWindowSize()
     if (position.value.x < b.left) {
       position.value.x = b.left
       velocity.value.x = Math.abs(velocity.value.x)
     }
-    if (position.value.x > b.right - 200) {
-      position.value.x = b.right - 200
+    if (position.value.x > b.right - ws) {
+      position.value.x = b.right - ws
       velocity.value.x = -Math.abs(velocity.value.x)
     }
     if (position.value.y < b.top) {
       position.value.y = b.top
       velocity.value.y = Math.abs(velocity.value.y)
     }
-    if (position.value.y > b.bottom - 200) {
-      position.value.y = b.bottom - 200
+    if (position.value.y > b.bottom - ws) {
+      position.value.y = b.bottom - ws
       velocity.value.y = -Math.abs(velocity.value.y)
     }
 
@@ -172,27 +176,51 @@ export function usePetMovement(options: MovementOptions) {
 
     // 同步窗口位置
     try {
-      await window.electronAPI.setWindowBounds({
+      await window.bridge.setWindowBounds({
         x: Math.round(position.value.x),
         y: Math.round(position.value.y),
       })
     } catch {}
   }
 
+  // 递归 setTimeout：等当前 tick 完成后再调度下一次，避免异步重叠
+  async function scheduleNextTick() {
+    try {
+      await tick()
+    } catch (e) {
+      // tick 抛错不能让整个运动循环永久死掉
+      console.error('[petMovement] tick error:', e)
+    }
+    if (running) {
+      moveTimer = setTimeout(scheduleNextTick, MOTION.MOVE_INTERVAL)
+    }
+  }
+
   async function startMovement() {
+    // 先停旧循环，防止重复调用时产生多个并发循环
+    stopMovement()
+
     await refreshScreenBounds()
-    const winBounds = await window.electronAPI.getWindowBounds()
-    position.value.x = winBounds.x
-    position.value.y = winBounds.y
+    try {
+      const winBounds = await window.bridge.getWindowBounds()
+      if (winBounds) {
+        position.value.x = winBounds.x
+        position.value.y = winBounds.y
+      }
+    } catch (e) {
+      console.error('[petMovement] getWindowBounds error:', e)
+    }
     pickRandomTarget()
     transition('wander')
 
-    moveTimer = setInterval(tick, MOTION.MOVE_INTERVAL)
+    running = true
+    moveTimer = setTimeout(scheduleNextTick, MOTION.MOVE_INTERVAL)
   }
 
   function stopMovement() {
+    running = false
     if (moveTimer) {
-      clearInterval(moveTimer)
+      clearTimeout(moveTimer)
       moveTimer = null
     }
     if (restTimer) {

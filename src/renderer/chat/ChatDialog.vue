@@ -74,6 +74,10 @@ const streamRendered = computed(() =>
 // 聊天历史（给 API 的格式）
 const chatHistory = ref<ChatHistoryEntry[]>([])
 
+const emit = defineEmits<{
+  (e: 'closed'): void
+}>()
+
 let unsubStream: (() => void) | null = null
 
 function open() {
@@ -83,6 +87,7 @@ function open() {
 
 function close() {
   visible.value = false
+  emit('closed')
 }
 
 function scrollToBottom() {
@@ -111,7 +116,7 @@ async function handleSend(text: string) {
   scrollToBottom()
 
   try {
-    await window.electronAPI.sendChatMessage(chatHistory.value)
+    await window.bridge.sendChatMessage(chatHistory.value)
   } catch (e: any) {
     isThinking.value = false
     messages.value.push({
@@ -158,7 +163,7 @@ function handleStreamEvent(event: AiStreamEvent) {
 }
 
 onMounted(() => {
-  unsubStream = window.electronAPI.onAiStream(handleStreamEvent as any)
+  unsubStream = window.bridge.onAiStream(handleStreamEvent as any)
 })
 
 onUnmounted(() => {
@@ -179,7 +184,6 @@ defineExpose({ open, close, visible })
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.1);
 }
 
 .chat-dialog {
