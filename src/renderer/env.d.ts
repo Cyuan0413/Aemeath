@@ -22,6 +22,8 @@ interface AppBridge {
 
   // 屏幕
   getScreenBounds: () => Promise<{ left: number; top: number; right: number; bottom: number }>
+  getWorkAreaBounds: () => Promise<{ left: number; top: number; right: number; bottom: number }>
+  getWorkAreaBoundsAt: (logicalX: number, logicalY: number) => Promise<{ left: number; top: number; right: number; bottom: number }>
   getCursorPosition: () => Promise<{ x: number; y: number }>
   getAllDisplays: () => Promise<Array<{ bounds: object }>>
 

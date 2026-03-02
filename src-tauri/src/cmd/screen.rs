@@ -66,52 +66,91 @@ pub fn get_screen_bounds(app: tauri::AppHandle) -> ScreenBounds {
     }
 }
 
-/// 获取工作区边界（排除任务栏）
+/// 获取工作区边界（排除任务栏）- 仅主显示器，保留用于兼容
 #[tauri::command]
 pub fn get_work_area_bounds() -> ScreenBounds {
-    #[cfg(target_os = "windows")]
-    {
-        #[repr(C)]
-        struct RECT {
-            left: i32,
-            top: i32,
-            right: i32,
-            bottom: i32,
-        }
-        extern "system" {
-            fn SystemParametersInfoW(
-                ui_action: u32,
-                ui_param: u32,
-                pv_param: *mut RECT,
-                f_win_ini: u32,
-            ) -> i32;
-        }
-        const SPI_GETWORKAREA: u32 = 0x0030;
-        unsafe {
-            let mut rect = RECT {
-                left: 0,
-                top: 0,
-                right: 1920,
-                bottom: 1080,
-            };
-            SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut rect, 0);
-            ScreenBounds {
-                left: rect.left,
-                top: rect.top,
-                right: rect.right,
-                bottom: rect.bottom,
-            }
-        }
+    get_work_area_bounds_at_point_impl(0, 0)
+}
+
+/// 获取指定物理坐标所在显示器的工作区（多显示器适配）
+#[tauri::command]
+pub fn get_work_area_bounds_at_point(physical_x: i32, physical_y: i32) -> ScreenBounds {
+    get_work_area_bounds_at_point_impl(physical_x, physical_y)
+}
+
+#[cfg(target_os = "windows")]
+fn get_work_area_bounds_at_point_impl(physical_x: i32, physical_y: i32) -> ScreenBounds {
+    #[repr(C)]
+    struct RECT {
+        left: i32,
+        top: i32,
+        right: i32,
+        bottom: i32,
     }
-    #[cfg(not(target_os = "windows"))]
-    {
+    #[repr(C)]
+    struct POINT {
+        x: i32,
+        y: i32,
+    }
+    #[repr(C)]
+    struct MONITORINFO {
+        cb_size: u32,
+        rc_monitor: RECT,
+        rc_work: RECT,
+        dw_flags: u32,
+    }
+    extern "system" {
+        fn MonitorFromPoint(pt: POINT, flags: u32) -> isize;
+        fn GetMonitorInfoW(monitor: isize, info: *mut MONITORINFO) -> i32;
+    }
+    const MONITOR_DEFAULTTONEAREST: u32 = 2;
+    unsafe {
+        let pt = POINT { x: physical_x, y: physical_y };
+        let hmon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+        if hmon == 0 {
+            return fallback_work_area();
+        }
+        let mut mi = MONITORINFO {
+            cb_size: std::mem::size_of::<MONITORINFO>() as u32,
+            rc_monitor: RECT { left: 0, top: 0, right: 0, bottom: 0 },
+            rc_work: RECT { left: 0, top: 0, right: 0, bottom: 0 },
+            dw_flags: 0,
+        };
+        if GetMonitorInfoW(hmon, &mut mi) == 0 {
+            return fallback_work_area();
+        }
         ScreenBounds {
-            left: 0,
-            top: 0,
-            right: 1920,
-            bottom: 1080,
+            left: mi.rc_work.left,
+            top: mi.rc_work.top,
+            right: mi.rc_work.right,
+            bottom: mi.rc_work.bottom,
         }
     }
+}
+
+#[cfg(target_os = "windows")]
+fn fallback_work_area() -> ScreenBounds {
+    #[repr(C)]
+    struct RECT {
+        left: i32,
+        top: i32,
+        right: i32,
+        bottom: i32,
+    }
+    extern "system" {
+        fn SystemParametersInfoW(ui_action: u32, ui_param: u32, pv_param: *mut RECT, f_win_ini: u32) -> i32;
+    }
+    const SPI_GETWORKAREA: u32 = 0x0030;
+    unsafe {
+        let mut rect = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
+        SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut rect, 0);
+        ScreenBounds { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom }
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn get_work_area_bounds_at_point_impl(_x: i32, _y: i32) -> ScreenBounds {
+    ScreenBounds { left: 0, top: 0, right: 1920, bottom: 1080 }
 }
 
 /// 获取鼠标光标位置（Windows FFI）

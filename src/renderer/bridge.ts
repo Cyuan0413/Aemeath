@@ -71,6 +71,23 @@ const tauriAPI = {
     return { left: bounds.left / d, top: bounds.top / d, right: bounds.right / d, bottom: bounds.bottom / d }
   },
 
+  /** 获取指定逻辑坐标所在显示器的工作区（多显示器适配） */
+  async getWorkAreaBoundsAt(logicalX: number, logicalY: number) {
+    const d = dpr()
+    const px = Math.round(logicalX * d)
+    const py = Math.round(logicalY * d)
+    const bounds = await invoke<{ left: number; top: number; right: number; bottom: number }>(
+      'get_work_area_bounds_at_point',
+      { physicalX: px, physicalY: py },
+    )
+    return {
+      left: bounds.left / d,
+      top: bounds.top / d,
+      right: bounds.right / d,
+      bottom: bounds.bottom / d,
+    }
+  },
+
   async getCursorPosition() {
     const pos = await invoke<{ x: number; y: number }>('get_cursor_position')
     const d = dpr()
@@ -134,7 +151,7 @@ const tauriAPI = {
     const existing = await WebviewWindow.getByLabel('context-menu')
     if (existing) { await existing.destroy(); }
 
-    const sb = await tauriAPI.getWorkAreaBounds()
+    const sb = await tauriAPI.getWorkAreaBoundsAt(petBounds.x, petBounds.y)
     const menuW = 210
     const menuH = 500
 
@@ -185,9 +202,12 @@ const tauriAPI = {
 
     const bubbleW = 260
     const bubbleH = 56
-    const bx = Math.round(petBounds.x + petBounds.width / 2 - bubbleW / 2)
+    const sb = await tauriAPI.getWorkAreaBoundsAt(petBounds.x, petBounds.y)
+    let bx = Math.round(petBounds.x + petBounds.width / 2 - bubbleW / 2)
     const petVisualTop = petBounds.y + PET_WINDOW_PADDING / 2
-    const by = Math.round(petVisualTop - bubbleH + 6)
+    let by = Math.round(petVisualTop - bubbleH + 6)
+    bx = Math.max(sb.left, Math.min(bx, sb.right - bubbleW))
+    by = Math.max(sb.top, Math.min(by, sb.bottom - bubbleH))
 
     let url = `index.html?window=bubble&text=${encodeURIComponent(text)}`
     if (options?.action) url += `&action=${encodeURIComponent(options.action)}`
@@ -198,7 +218,7 @@ const tauriAPI = {
       width: bubbleW,
       height: bubbleH,
       x: bx,
-      y: Math.max(0, by),
+      y: by,
       transparent: true,
       decorations: false,
       alwaysOnTop: true,
@@ -227,10 +247,13 @@ const tauriAPI = {
       if (!bubble) return
       const bubbleW = 260
       const bubbleH = 56
-      const bx = Math.round(petX + petSize / 2 - bubbleW / 2)
+      const sb = await tauriAPI.getWorkAreaBoundsAt(petX, petY)
+      let bx = Math.round(petX + petSize / 2 - bubbleW / 2)
       const petVisualTop = petY + PET_WINDOW_PADDING / 2
-      const by = Math.round(petVisualTop - bubbleH + 6)
-      await bubble.setPosition(new LogicalPosition(bx, Math.max(0, by)))
+      let by = Math.round(petVisualTop - bubbleH + 6)
+      bx = Math.max(sb.left, Math.min(bx, sb.right - bubbleW))
+      by = Math.max(sb.top, Math.min(by, sb.bottom - bubbleH))
+      await bubble.setPosition(new LogicalPosition(bx, by))
     } catch {}
   },
 
@@ -240,7 +263,9 @@ const tauriAPI = {
     winW: number,
     winH: number,
   ) {
-    const sb = await tauriAPI.getWorkAreaBounds()
+    const cx = petBounds.x + petBounds.width / 2
+    const cy = petBounds.y + petBounds.height / 2
+    const sb = await tauriAPI.getWorkAreaBoundsAt(cx, cy)
     const petCY = petBounds.y + petBounds.height / 2
 
     // 水平：优先右侧 → 左侧 → 屏幕内回退
