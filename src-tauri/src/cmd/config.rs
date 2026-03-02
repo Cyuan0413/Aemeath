@@ -12,7 +12,7 @@ fn default_config() -> Value {
         "scaleIndex": 3,
         "transparencyIndex": 0,
         "autoStartup": false,
-        "clickThrough": true,
+        "clickThrough": false,
         "followMouse": false,
         "apiKey": "",
         "apiBase": "https://api.deepseek.com",

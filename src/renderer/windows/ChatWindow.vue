@@ -94,7 +94,7 @@ async function handleSend(text: string) {
     await window.bridge.sendChatMessage(chatHistory.value)
   } catch (e: any) {
     isThinking.value = false
-    messages.value.push({ role: 'ai', text: `出错了: ${e.message || '未知错误'}`, timestamp: Date.now() })
+    messages.value.push({ role: 'ai', text: `未建立共鸣: ${e.message || '未知错误'}`, timestamp: Date.now() })
     scrollToBottom()
   }
 }
@@ -119,18 +119,28 @@ function handleStreamEvent(event: AiStreamEvent) {
     case 'error':
       isThinking.value = false
       streamBuffer.value = ''
-      messages.value.push({ role: 'ai', text: `出错了: ${event.message}`, timestamp: Date.now() })
+      messages.value.push({ role: 'ai', text: `未建立共鸣: ${event.message}`, timestamp: Date.now() })
       scrollToBottom()
       break
   }
 }
 
-onMounted(() => {
+let unsubAutoSend: (() => void) | null = null
+
+onMounted(async () => {
   unsubStream = window.bridge.onAiStream(handleStreamEvent as any)
+
+  unsubAutoSend = await window.bridge.onEvent('chat-auto-send', (e: any) => {
+    const text = e.payload?.text
+    if (text && !isThinking.value && !streamBuffer.value) {
+      handleSend(text)
+    }
+  }) as any
 })
 
 onUnmounted(() => {
   unsubStream?.()
+  ;(unsubAutoSend as any)?.()
 })
 </script>
 

@@ -3,33 +3,33 @@
     <div class="menu-item" @click="action('chat')">💬 聊天</div>
     <div class="menu-separator"></div>
 
-    <div class="menu-item has-sub" @mouseenter="showSub = 'scale'" @mouseleave="showSub = ''">
-      📐 缩放
-      <div v-if="showSub === 'scale'" class="submenu">
-        <div
-          v-for="(s, i) in scaleOptions"
-          :key="i"
-          class="menu-item"
-          :class="{ active: i === config.scaleIndex }"
-          @click="setScale(i)"
-        >
-          {{ Math.round(s * 100) }}%
-        </div>
+    <div class="menu-item" @click="toggleSub('scale')">
+      📐 缩放 <span class="arrow">{{ showSub === 'scale' ? '▾' : '▸' }}</span>
+    </div>
+    <div v-if="showSub === 'scale'" class="inline-sub">
+      <div
+        v-for="(s, i) in scaleOptions"
+        :key="i"
+        class="sub-item"
+        :class="{ active: i === config.scaleIndex }"
+        @click="setScale(i)"
+      >
+        {{ Math.round(s * 100) }}%
       </div>
     </div>
 
-    <div class="menu-item has-sub" @mouseenter="showSub = 'opacity'" @mouseleave="showSub = ''">
-      👁 透明度
-      <div v-if="showSub === 'opacity'" class="submenu">
-        <div
-          v-for="(t, i) in transparencyOptions"
-          :key="i"
-          class="menu-item"
-          :class="{ active: i === config.transparencyIndex }"
-          @click="setTransparency(i)"
-        >
-          {{ Math.round(t * 100) }}%
-        </div>
+    <div class="menu-item" @click="toggleSub('opacity')">
+      👁 透明度 <span class="arrow">{{ showSub === 'opacity' ? '▾' : '▸' }}</span>
+    </div>
+    <div v-if="showSub === 'opacity'" class="inline-sub">
+      <div
+        v-for="(t, i) in transparencyOptions"
+        :key="i"
+        class="sub-item"
+        :class="{ active: i === config.transparencyIndex }"
+        @click="setTransparency(i)"
+      >
+        {{ Math.round(t * 100) }}%
       </div>
     </div>
 
@@ -37,6 +37,9 @@
 
     <div class="menu-item" :class="{ checked: config.clipboardAssist }" @click="toggleClipboard">
       📋 剪贴板助手 {{ config.clipboardAssist ? '✓' : '' }}
+    </div>
+    <div class="menu-item" :class="{ checked: config.clickThrough }" @click="toggleClickThrough">
+      🖱 鼠标穿透 {{ config.clickThrough ? '✓' : '' }}
     </div>
 
     <div class="menu-separator"></div>
@@ -66,6 +69,10 @@ const showSub = ref('')
 const scaleOptions = SCALE_OPTIONS
 const transparencyOptions = TRANSPARENCY_OPTIONS
 
+function toggleSub(name: string) {
+  showSub.value = showSub.value === name ? '' : name
+}
+
 async function action(name: string) {
   await window.bridge.emitEvent('menu-action', { action: name })
   await window.bridge.closeCurrentWindow()
@@ -91,6 +98,13 @@ async function toggleClipboard() {
   const newVal = !config.value.clipboardAssist
   await setConfigValue('clipboardAssist', newVal)
   await window.bridge.setClipboardEnabled(newVal)
+  await window.bridge.emitEvent('config-changed', {})
+  await closeSelf()
+}
+
+async function toggleClickThrough() {
+  const newVal = !config.value.clickThrough
+  await setConfigValue('clickThrough', newVal)
   await window.bridge.emitEvent('config-changed', {})
   await closeSelf()
 }
@@ -127,6 +141,8 @@ onUnmounted(() => {
   border-radius: 12px;
   padding: 6px 0;
   min-width: 180px;
+  max-height: 100vh;
+  overflow-y: auto;
   box-shadow: 0 4px 16px rgba(200, 168, 130, 0.4);
 }
 
@@ -166,19 +182,35 @@ onUnmounted(() => {
   margin: 4px 8px;
 }
 
-.has-sub {
-  position: relative;
+.arrow {
+  float: right;
+  opacity: 0.5;
 }
 
-.submenu {
-  position: absolute;
-  left: 100%;
-  top: -6px;
-  background: var(--bg, #FFF8F0);
-  border: 2px solid var(--border, #F0D0B0);
-  border-radius: 12px;
-  padding: 6px 0;
-  min-width: 100px;
-  box-shadow: 0 4px 16px rgba(200, 168, 130, 0.4);
+.inline-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 4px 12px 6px;
+  background: var(--bg-dark, #FFF0E0);
+}
+
+.sub-item {
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--text, #5A4030);
+  cursor: pointer;
+  border-radius: 6px;
+  transition: background 0.15s;
+}
+
+.sub-item:hover {
+  background: rgba(255, 145, 164, 0.15);
+}
+
+.sub-item.active {
+  color: #fff;
+  background: var(--accent, #FF91A4);
+  font-weight: bold;
 }
 </style>

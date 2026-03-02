@@ -30,6 +30,9 @@ switch (windowType) {
   case 'area':
     mount(() => import('./windows/AreaWindow.vue'))
     break
+  case 'bubble':
+    mount(() => import('./windows/BubbleWindow.vue'))
+    break
   default:
     mount(() => import('./App.vue'))
 }

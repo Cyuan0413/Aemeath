@@ -4,6 +4,7 @@ import { MOTION } from '../../shared/constants'
 interface DragOptions {
   onDragStart?: () => void
   onDragEnd?: (x: number, y: number) => void
+  onMove?: (x: number, y: number) => void
   onClick?: () => void
   onRightClick?: (e: MouseEvent) => void
 }
@@ -80,11 +81,10 @@ export function usePetDrag(options: DragOptions = {}) {
     }
 
     if (dragStarted) {
-      // fire-and-forget，让窗口尽快跟上鼠标
-      window.bridge.setWindowBounds({
-        x: winStartBounds.x + dx,
-        y: winStartBounds.y + dy,
-      }).catch(() => {})
+      const newX = winStartBounds.x + dx
+      const newY = winStartBounds.y + dy
+      window.bridge.setWindowBounds({ x: newX, y: newY }).catch(() => {})
+      options.onMove?.(newX, newY)
     }
   }
 

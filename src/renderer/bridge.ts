@@ -6,6 +6,7 @@ import { LogicalPosition, LogicalSize } from '@tauri-apps/api/dpi'
 import { listen, emit as tauriEmit, type UnlistenFn } from '@tauri-apps/api/event'
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { getCurrentWindow } from '@tauri-apps/api/window'
+import { PET_WINDOW_PADDING } from '../shared/constants'
 
 const win = getCurrentWindow()
 
@@ -134,8 +135,8 @@ const tauriAPI = {
     if (existing) { await existing.destroy(); }
 
     const sb = await tauriAPI.getWorkAreaBounds()
-    const menuW = 200
-    const menuH = 410
+    const menuW = 210
+    const menuH = 500
 
     const rightX = petBounds.x + petBounds.width + 4
     const leftX = petBounds.x - menuW - 4
@@ -170,6 +171,67 @@ const tauriAPI = {
       focus: true,
       resizable: false,
     })
+  },
+
+  /** 打开气泡窗口（显示在宠物上方） */
+  async openBubbleWindow(
+    petBounds: { x: number; y: number; width: number; height: number },
+    text: string,
+    duration = 8000,
+    options?: { action?: string; content?: string },
+  ) {
+    const existing = await WebviewWindow.getByLabel('bubble')
+    if (existing) { await existing.destroy() }
+
+    const bubbleW = 260
+    const bubbleH = 56
+    const bx = Math.round(petBounds.x + petBounds.width / 2 - bubbleW / 2)
+    const petVisualTop = petBounds.y + PET_WINDOW_PADDING / 2
+    const by = Math.round(petVisualTop - bubbleH + 6)
+
+    let url = `index.html?window=bubble&text=${encodeURIComponent(text)}`
+    if (options?.action) url += `&action=${encodeURIComponent(options.action)}`
+    if (options?.content) url += `&content=${encodeURIComponent(options.content)}`
+    const w = new WebviewWindow('bubble', {
+      url,
+      title: '',
+      width: bubbleW,
+      height: bubbleH,
+      x: bx,
+      y: Math.max(0, by),
+      transparent: true,
+      decorations: false,
+      alwaysOnTop: true,
+      skipTaskbar: true,
+      shadow: false,
+      focus: false,
+      resizable: false,
+    })
+
+    w.once('tauri://created', async () => {
+      try {
+        await w.setIgnoreCursorEvents(false)
+      } catch {}
+    })
+  },
+
+  async closeBubbleWindow() {
+    const existing = await WebviewWindow.getByLabel('bubble')
+    if (existing) { await existing.destroy() }
+  },
+
+  /** 更新气泡窗口位置（跟随宠物） */
+  async updateBubblePosition(petX: number, petY: number, petSize: number) {
+    try {
+      const bubble = await WebviewWindow.getByLabel('bubble')
+      if (!bubble) return
+      const bubbleW = 260
+      const bubbleH = 56
+      const bx = Math.round(petX + petSize / 2 - bubbleW / 2)
+      const petVisualTop = petY + PET_WINDOW_PADDING / 2
+      const by = Math.round(petVisualTop - bubbleH + 6)
+      await bubble.setPosition(new LogicalPosition(bx, Math.max(0, by)))
+    } catch {}
   },
 
   /** 计算窗口位置（紧贴宠物旁边，优先右侧，放不下则左侧） */

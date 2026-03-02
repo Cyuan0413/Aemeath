@@ -5,6 +5,7 @@ import type { AppConfig, MotionState, MoveBounds, ScreenBounds } from '../../sha
 interface MovementOptions {
   onStateChange: (state: MotionState) => void
   onFlip: (flipped: boolean) => void
+  onMove?: (x: number, y: number) => void
   getConfig: () => AppConfig
   getWindowSize: () => number
 }
@@ -180,6 +181,7 @@ export function usePetMovement(options: MovementOptions) {
         x: Math.round(position.value.x),
         y: Math.round(position.value.y),
       })
+      options.onMove?.(position.value.x, position.value.y)
     } catch {}
   }
 

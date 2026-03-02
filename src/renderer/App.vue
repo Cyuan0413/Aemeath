@@ -6,11 +6,21 @@
 
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
+import { TRANSPARENCY_OPTIONS } from '../shared/constants'
 import type { MoveBounds } from '../shared/types'
 import { useConfig } from './composables/useConfig'
 import PetView from './pet/PetView.vue'
 
 const { config, setConfigValue, loadConfig } = useConfig()
+
+async function loadAndApplyConfig() {
+  await loadConfig()
+  const opacity = TRANSPARENCY_OPTIONS[config.value.transparencyIndex] ?? 1.0
+  await window.bridge.setOpacity(opacity)
+  const ct = !!config.value.clickThrough
+  await window.bridge.setIgnoreMouseEvents(ct)
+  await window.bridge.emitEvent('update-click-through-label', { enabled: ct })
+}
 const petViewRef = ref<InstanceType<typeof PetView>>()
 
 // ---- 监听跨窗口事件 ----
@@ -41,7 +51,7 @@ async function handleAction(action: string) {
 }
 
 onMounted(async () => {
-  await loadConfig()
+  await loadAndApplyConfig()
 
   // 菜单窗口发来的操作
   unsubMenuAction = await window.bridge.onEvent('menu-action', (e: any) => {
@@ -50,7 +60,7 @@ onMounted(async () => {
 
   // 配置变更（从设置/菜单窗口）
   unsubConfigChanged = await window.bridge.onEvent('config-changed', () => {
-    loadConfig()
+    loadAndApplyConfig()
   }) as any
 
   // 活动范围选择结果
@@ -74,8 +84,12 @@ onMounted(async () => {
       case 'area-select':
         handleAction('area-select')
         break
+      case 'toggle-click-through':
+        setConfigValue('clickThrough', !config.value.clickThrough)
+          .then(() => loadAndApplyConfig())
+        break
       case 'refresh-config':
-        loadConfig()
+        loadAndApplyConfig()
         break
     }
   })

@@ -51,6 +51,9 @@ interface AppBridge {
   openChatWindow: (petBounds: { x: number; y: number; width: number; height: number }) => Promise<void>
   openSettingsWindow: (petBounds: { x: number; y: number; width: number; height: number }) => Promise<void>
   openAboutWindow: (petBounds: { x: number; y: number; width: number; height: number }) => Promise<void>
+  openBubbleWindow: (petBounds: { x: number; y: number; width: number; height: number }, text: string, duration?: number, options?: { action?: string; content?: string }) => Promise<void>
+  closeBubbleWindow: () => Promise<void>
+  updateBubblePosition: (petX: number, petY: number, petSize: number) => Promise<void>
   openAreaSelectorWindow: () => Promise<void>
   closeCurrentWindow: () => Promise<void>
 

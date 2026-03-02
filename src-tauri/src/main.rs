@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{
     menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem},
     tray::TrayIconBuilder,
-    Emitter, Manager,
+    Emitter, Listener, Manager,
 };
 
 /// 剪贴板监听开关（跨线程共享）
@@ -23,6 +23,12 @@ pub fn set_clipboard_enabled(v: bool) {
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(win) = app.get_webview_window("main") {
+                let _ = win.show();
+                let _ = win.set_focus();
+            }
+        }))
         .invoke_handler(tauri::generate_handler![
             cmd::config::config_get,
             cmd::config::config_set,
@@ -44,18 +50,37 @@ fn main() {
 
             // --- 系统托盘 ---
             let chat = MenuItemBuilder::with_id("chat", "💬 聊天").build(app)?;
+            let click_through =
+                MenuItemBuilder::with_id("click-through", "🖱 开启鼠标穿透").build(app)?;
             let settings = MenuItemBuilder::with_id("settings", "⚙ 设置").build(app)?;
             let about = MenuItemBuilder::with_id("about", "ℹ 关于").build(app)?;
             let quit = MenuItemBuilder::with_id("quit", "❌ 退出").build(app)?;
-            let sep = PredefinedMenuItem::separator(app)?;
+            let sep1 = PredefinedMenuItem::separator(app)?;
+            let sep2 = PredefinedMenuItem::separator(app)?;
 
             let menu = MenuBuilder::new(app)
                 .item(&chat)
+                .item(&click_through)
+                .item(&sep1)
                 .item(&settings)
                 .item(&about)
-                .item(&sep)
+                .item(&sep2)
                 .item(&quit)
                 .build()?;
+
+            // 监听前端事件，动态更新托盘菜单文字
+            let ct_item = click_through.clone();
+            app.listen("update-click-through-label", move |event: tauri::Event| {
+                if let Ok(payload) = serde_json::from_str::<serde_json::Value>(event.payload()) {
+                    let enabled = payload.get("enabled").and_then(|v| v.as_bool()).unwrap_or(false);
+                    let text = if enabled {
+                        "🖱 关闭鼠标穿透"
+                    } else {
+                        "🖱 开启鼠标穿透"
+                    };
+                    let _ = ct_item.set_text(text);
+                }
+            });
 
             let _tray = TrayIconBuilder::new()
                 .icon(app.default_window_icon().unwrap().clone())
@@ -71,6 +96,7 @@ fn main() {
                             // 通知前端打开对应面板
                             let action_name = match action {
                                 "chat" => "open-chat",
+                                "click-through" => "toggle-click-through",
                                 "settings" => "open-settings",
                                 "about" => "open-about",
                                 _ => return,

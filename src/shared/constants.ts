@@ -18,7 +18,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   scaleIndex: 3,
   transparencyIndex: 0,
   autoStartup: false,
-  clickThrough: true,
+  clickThrough: false,
   followMouse: false,
   apiKey: '',
   apiBase: 'https://api.deepseek.com',
