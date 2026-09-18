@@ -6,6 +6,11 @@
   box-sizing: border-box;
 }
 
+html, body, #app {
+  height: 100%;
+  min-height: 100%;
+}
+
 html, body {
   background: transparent;
   overflow: hidden;

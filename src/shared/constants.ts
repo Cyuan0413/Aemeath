@@ -14,6 +14,13 @@ export const DEFAULT_SYSTEM_PROMPT = `你是一个名叫爱弥斯的桌宠角色
 你性格活泼开朗、俏皮可爱，说话喜欢用语气词和颜文字。
 你称呼用户为「漂泊者」。回答要简短有趣，像朋友一样聊天。`
 
+/** Agent/思考模式开启时追加到 system 的提示：结合检索结果、保证准确 */
+export const THINKING_MODE_APPEND = `
+
+【Agent 规则】当对话中提供了「参考信息」时，请结合这些检索结果组织回答。
+- 以参考信息为依据，用角色口吻整理成简洁回复；未在参考信息中出现的可说明「这部分没有查到」。
+- 不要编造剧情或设定。保持信息准确、回答简短。`
+
 export const DEFAULT_CONFIG: AppConfig = {
   scaleIndex: 3,
   transparencyIndex: 0,
@@ -28,6 +35,11 @@ export const DEFAULT_CONFIG: AppConfig = {
   clipboardAssist: true,
   moveBounds: null,
   roverGender: 'male',
+  thinkingMode: false,
+  tavilyApiKey: '',
+  reasoningEnabled: false,
+  reasoningModel: 'deepseek-reasoner',
+  fallbackModel: 'deepseek-chat',
 }
 
 // ============ 宠物窗口 ============
@@ -37,8 +49,8 @@ export const PET_WINDOW_PADDING = 40
 
 // ============ 缩放和透明度选项 ============
 
-export const SCALE_OPTIONS = [0.3, 0.5, 0.7, 0.9, 1.1, 1.3, 1.5, 1.7, 1.9]
-export const DEFAULT_SCALE_INDEX = 3
+export const SCALE_OPTIONS = [0.3, 0.5, 0.7, 0.9, 1.0, 1.1, 1.3, 1.5, 1.7, 1.9]
+export const DEFAULT_SCALE_INDEX = 4
 
 /** 根据缩放索引计算宠物窗口应有的像素尺寸 */
 export function calcPetWindowSize(scaleIndex: number): number {

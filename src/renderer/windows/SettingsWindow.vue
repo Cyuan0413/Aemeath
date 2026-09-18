@@ -36,8 +36,9 @@ async function closeWin() {
 
 <style scoped>
 .settings-window {
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
   background: var(--bg, #FFF8F0);
   display: flex;
   flex-direction: column;
@@ -107,6 +108,7 @@ async function closeWin() {
 
 .tab-content {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 16px;
 }

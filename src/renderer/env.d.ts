@@ -22,6 +22,7 @@ interface AppBridge {
 
   // 屏幕
   getScreenBounds: () => Promise<{ left: number; top: number; right: number; bottom: number }>
+  getWorkAreaBoundsAt: (logicalX: number, logicalY: number) => Promise<{ left: number; top: number; right: number; bottom: number }>
   getCursorPosition: () => Promise<{ x: number; y: number }>
   getAllDisplays: () => Promise<Array<{ bounds: object }>>
 
@@ -48,6 +49,10 @@ interface AppBridge {
 
   // 多窗口管理
   openContextMenu: (petBounds: { x: number; y: number; width: number; height: number }) => Promise<void>
+  closeContextMenu: () => Promise<void>
+  openBubbleWindow: (text: string, options?: { action?: string; content?: string; petBounds?: { x: number; y: number; width: number; height: number } }) => Promise<void>
+  closeBubbleWindow: () => Promise<void>
+  updateBubblePosition: (petX: number, petY: number, petW: number) => Promise<void>
   openChatWindow: (petBounds: { x: number; y: number; width: number; height: number }) => Promise<void>
   openSettingsWindow: (petBounds: { x: number; y: number; width: number; height: number }) => Promise<void>
   openAboutWindow: (petBounds: { x: number; y: number; width: number; height: number }) => Promise<void>

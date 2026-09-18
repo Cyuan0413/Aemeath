@@ -17,12 +17,6 @@
         }"
         draggable="false"
       />
-      <BubbleToast
-        v-if="bubbleVisible"
-        :text="bubbleText"
-        :pet-scale="scale"
-        @close="bubbleVisible = false"
-      />
     </div>
   </div>
 </template>
@@ -30,7 +24,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { calcPetWindowSize } from '../../shared/constants'
-import BubbleToast from '../bubble/BubbleToast.vue'
 import { useConfig } from '../composables/useConfig'
 import { usePetAnimation } from './usePetAnimation'
 import { usePetDrag } from './usePetDrag'
@@ -56,6 +49,9 @@ const { startMovement, stopMovement, setPosition } = usePetMovement({
   },
   onFlip(f) {
     flipped.value = f
+  },
+  onMove(x, y) {
+    window.bridge.updateBubblePosition(x, y, petWindowSize.value)
   },
   getConfig: () => config.value,
   getWindowSize: () => petWindowSize.value,
@@ -88,33 +84,31 @@ const { isDragging, onPointerDown } = usePetDrag({
     startMovement()
   },
   onClick() {
-    // 左键点击 → 打开聊天窗口（在宠物旁边）
+    stopMovement()
     window.bridge.getWindowBounds().then((bounds) => {
       window.bridge.openChatWindow(bounds)
     })
   },
   onRightClick(_e) {
-    // 右键点击 → 打开菜单窗口
+    stopMovement()
     window.bridge.getWindowBounds().then((bounds) => {
       window.bridge.openContextMenu(bounds)
     })
   },
 })
 
-// 剪贴板气泡（不再需要扩展窗口，pet-inner 容器可 overflow 显示）
-const bubbleVisible = ref(false)
-const bubbleText = ref('')
 let unsubClipboard: (() => void) | null = null
-let bubbleTimer: ReturnType<typeof setTimeout> | null = null
-
-function showBubble(text: string) {
-  bubbleText.value = text
-  bubbleVisible.value = true
-  if (bubbleTimer) clearTimeout(bubbleTimer)
-  bubbleTimer = setTimeout(() => { bubbleVisible.value = false }, 8000)
-}
+let unsubMenuClosed: (() => void) | null = null
+let unsubChatClosed: (() => void) | null = null
 
 onMounted(async () => {
+  unsubMenuClosed = (await window.bridge.onEvent('context-menu-closed', () => {
+    requestAnimationFrame(() => startMovement({ skipSyncPosition: true }))
+  })) as () => void
+  unsubChatClosed = (await window.bridge.onEvent('chat-window-closed', () => {
+    requestAnimationFrame(() => startMovement({ skipSyncPosition: true }))
+  })) as () => void
+
   // 设置正确的窗口大小
   try {
     const size = petWindowSize.value
@@ -131,21 +125,26 @@ onMounted(async () => {
 
   startMovement()
 
-  unsubClipboard = window.bridge.onClipboardChanged((event: any) => {
-    if (config.value.clipboardAssist) {
-      if (event.type === 'foreign') {
-        showBubble(`📋 检测到外语内容，要翻译吗？\n${event.content.slice(0, 80)}...`)
-      } else if (event.type === 'text') {
-        showBubble(`📋 复制了一段文字~\n${event.content.slice(0, 80)}...`)
-      }
+  unsubClipboard = window.bridge.onClipboardChanged(async (event: any) => {
+    if (!config.value.clipboardAssist) return
+    const bounds = await window.bridge.getWindowBounds()
+    const petBounds = { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height }
+    if (event.type === 'foreign') {
+      window.bridge.openBubbleWindow(
+        `📋 检测到外语内容，要翻译吗？\n${event.content.slice(0, 80)}...`,
+        { action: 'translate', content: event.content, petBounds },
+      )
+    } else if (event.type === 'text') {
+      window.bridge.openBubbleWindow(`📋 复制了一段文字~\n${event.content.slice(0, 80)}...`, { petBounds })
     }
   })
 })
 
 onUnmounted(() => {
   stopMovement()
-  if (bubbleTimer) clearTimeout(bubbleTimer)
   unsubClipboard?.()
+  unsubMenuClosed?.()
+  unsubChatClosed?.()
 })
 </script>
 

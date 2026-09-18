@@ -18,7 +18,7 @@
       <div v-if="isThinking" class="thinking-row">
         <img :src="aiAvatar" class="thinking-avatar" draggable="false" />
         <div class="thinking-bubble">
-          <span class="thinking-dots">思考中...</span>
+          <span class="thinking-dots">{{ agentSearching ? '检索中…' : '思考中...' }}</span>
         </div>
       </div>
       <div v-if="streamBuffer" class="chat-bubble-row is-ai">
@@ -28,9 +28,16 @@
           <span class="cursor-blink">▋</span>
         </div>
       </div>
+      <div v-if="reasoningBuffer" class="chat-bubble-row is-ai">
+        <img :src="aiAvatar" class="avatar" draggable="false" />
+        <div class="bubble reasoning-bubble">
+          <span class="bubble-text" v-html="reasoningRendered"></span>
+          <span class="cursor-blink">▋</span>
+        </div>
+      </div>
     </div>
 
-    <ChatInput :disabled="isThinking || !!streamBuffer" @send="handleSend" />
+    <ChatInput :disabled="isThinking || !!streamBuffer || !!reasoningBuffer" @send="handleSend" />
   </div>
 </template>
 
@@ -39,13 +46,16 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import type { AiStreamEvent, ChatHistoryEntry, ChatMessage } from '../../shared/types'
 import ChatBubble from '../chat/ChatBubble.vue'
 import ChatInput from '../chat/ChatInput.vue'
+import { THINKING_MODE_APPEND } from '../../shared/constants'
 import { useConfig } from '../composables/useConfig'
 
 const { config } = useConfig()
 
 const messages = ref<ChatMessage[]>([])
 const isThinking = ref(false)
+const agentSearching = ref(false)
 const streamBuffer = ref('')
+const reasoningBuffer = ref('')
 const messagesRef = ref<HTMLDivElement>()
 
 const base = import.meta.env.BASE_URL
@@ -61,10 +71,18 @@ const streamRendered = computed(() =>
     .replace(/>/g, '&gt;')
     .replace(/\n/g, '<br>'),
 )
+const reasoningRendered = computed(() =>
+  reasoningBuffer.value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\n/g, '<br>'),
+)
 
 const chatHistory = ref<ChatHistoryEntry[]>([])
 
 let unsubStream: (() => void) | null = null
+let unsubChatAutoSend: (() => void) | null = null
 
 function closeWin() {
   window.bridge.closeCurrentWindow()
@@ -82,12 +100,16 @@ async function handleSend(text: string) {
   messages.value.push({ role: 'user', text, timestamp: Date.now() })
 
   if (chatHistory.value.length === 0) {
-    chatHistory.value.push({ role: 'system', content: config.value.systemPrompt })
+    const systemContent = (config.value.thinkingMode || config.value.reasoningEnabled)
+      ? config.value.systemPrompt + THINKING_MODE_APPEND
+      : config.value.systemPrompt
+    chatHistory.value.push({ role: 'system', content: systemContent })
   }
   chatHistory.value.push({ role: 'user', content: text })
 
   isThinking.value = true
   streamBuffer.value = ''
+  reasoningBuffer.value = ''
   scrollToBottom()
 
   try {
@@ -101,9 +123,19 @@ async function handleSend(text: string) {
 
 function handleStreamEvent(event: AiStreamEvent) {
   switch (event.type) {
+    case 'agent_search':
+      agentSearching.value = true
+      scrollToBottom()
+      break
     case 'start':
+      agentSearching.value = false
       isThinking.value = false
       streamBuffer.value = ''
+      reasoningBuffer.value = ''
+      scrollToBottom()
+      break
+    case 'reasoning_token':
+      reasoningBuffer.value += event.token
       scrollToBottom()
       break
     case 'token':
@@ -111,26 +143,44 @@ function handleStreamEvent(event: AiStreamEvent) {
       scrollToBottom()
       break
     case 'end':
-      messages.value.push({ role: 'ai', text: event.fullReply, timestamp: Date.now() })
-      chatHistory.value.push({ role: 'assistant', content: event.fullReply })
+      {
+        let finalText = event.fullReply
+        if (event.fullReasoning) {
+          finalText = `【思考过程】\n${event.fullReasoning}\n\n【回答】\n${finalText}`
+        }
+        if (event.fallbackUsed) {
+          const modelName = event.usedModel || config.value.fallbackModel || config.value.apiModel
+          finalText = `（已自动回退至普通模型：${modelName}）\n${finalText}`
+        }
+        messages.value.push({ role: 'ai', text: finalText, timestamp: Date.now() })
+        chatHistory.value.push({ role: 'assistant', content: event.fullReply })
+      }
       streamBuffer.value = ''
+      reasoningBuffer.value = ''
       scrollToBottom()
       break
     case 'error':
+      agentSearching.value = false
       isThinking.value = false
       streamBuffer.value = ''
+      reasoningBuffer.value = ''
       messages.value.push({ role: 'ai', text: `出错了: ${event.message}`, timestamp: Date.now() })
       scrollToBottom()
       break
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   unsubStream = window.bridge.onAiStream(handleStreamEvent as any)
+  unsubChatAutoSend = await window.bridge.onEvent('chat-auto-send', (e: any) => {
+    const text = e.payload?.text
+    if (text) handleSend(text)
+  })
 })
 
 onUnmounted(() => {
   unsubStream?.()
+  unsubChatAutoSend?.()
 })
 </script>
 
@@ -221,6 +271,13 @@ onUnmounted(() => {
   border: 1px solid var(--border, #F0D0B0);
   border-top-left-radius: 4px;
   color: var(--text, #5A4030);
+}
+
+.reasoning-bubble {
+  background: rgba(255, 145, 164, 0.08);
+  border: 1px dashed var(--border, #F0D0B0);
+  border-top-left-radius: 4px;
+  color: var(--text-light, #A08060);
 }
 
 .bubble-text { white-space: pre-wrap; }

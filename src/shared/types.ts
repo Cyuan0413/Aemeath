@@ -14,6 +14,16 @@ export interface AppConfig {
   clipboardAssist: boolean
   moveBounds: MoveBounds | null
   roverGender: 'male' | 'female'
+  /** Agent 模式：回答前先检索网络，再结合检索结果整理回答 */
+  thinkingMode: boolean
+  /** Tavily 搜索 API Key，Agent 模式开启时用于检索（可选） */
+  tavilyApiKey: string
+  /** 是否启用链式推理（显示思考过程） */
+  reasoningEnabled: boolean
+  /** 推理模型（优先） */
+  reasoningModel: string
+  /** 回退模型（推理不可用时） */
+  fallbackModel: string
 }
 
 export interface MoveBounds {
@@ -67,6 +77,8 @@ export interface ClipboardEvent {
 
 export interface AiStreamStartEvent {
   type: 'start'
+  usedModel?: string
+  fallbackUsed?: boolean
 }
 
 export interface AiStreamTokenEvent {
@@ -77,6 +89,9 @@ export interface AiStreamTokenEvent {
 export interface AiStreamEndEvent {
   type: 'end'
   fullReply: string
+  fullReasoning?: string
+  usedModel?: string
+  fallbackUsed?: boolean
 }
 
 export interface AiStreamErrorEvent {
@@ -84,11 +99,22 @@ export interface AiStreamErrorEvent {
   message: string
 }
 
+export interface AiStreamAgentSearchEvent {
+  type: 'agent_search'
+}
+
+export interface AiStreamReasoningTokenEvent {
+  type: 'reasoning_token'
+  token: string
+}
+
 export type AiStreamEvent =
   | AiStreamStartEvent
   | AiStreamTokenEvent
+  | AiStreamReasoningTokenEvent
   | AiStreamEndEvent
   | AiStreamErrorEvent
+  | AiStreamAgentSearchEvent
 
 // ============ 窗口位置 ============
 

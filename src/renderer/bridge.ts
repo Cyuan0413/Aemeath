@@ -70,6 +70,23 @@ const tauriAPI = {
     return { left: bounds.left / d, top: bounds.top / d, right: bounds.right / d, bottom: bounds.bottom / d }
   },
 
+  /** 获取指定逻辑坐标所在显示器的工作区（多显示器适配） */
+  async getWorkAreaBoundsAt(logicalX: number, logicalY: number) {
+    const d = dpr()
+    const px = Math.round(logicalX * d)
+    const py = Math.round(logicalY * d)
+    const bounds = await invoke<{ left: number; top: number; right: number; bottom: number }>(
+      'get_work_area_bounds_at_point',
+      { physicalX: px, physicalY: py },
+    )
+    return {
+      left: bounds.left / d,
+      top: bounds.top / d,
+      right: bounds.right / d,
+      bottom: bounds.bottom / d,
+    }
+  },
+
   async getCursorPosition() {
     const pos = await invoke<{ x: number; y: number }>('get_cursor_position')
     const d = dpr()
@@ -129,11 +146,10 @@ const tauriAPI = {
 
   /** 打开右键菜单窗口（紧贴宠物旁边） */
   async openContextMenu(petBounds: { x: number; y: number; width: number; height: number }) {
-    // 如果已存在则先关闭
     const existing = await WebviewWindow.getByLabel('context-menu')
     if (existing) { await existing.destroy(); }
 
-    const sb = await tauriAPI.getWorkAreaBounds()
+    const sb = await tauriAPI.getWorkAreaBoundsAt(petBounds.x, petBounds.y)
     const menuW = 200
     const menuH = 410
 
@@ -155,7 +171,7 @@ const tauriAPI = {
     mx = Math.max(sb.left, Math.min(mx, sb.right - menuW))
     my = Math.max(sb.top, Math.min(my, sb.bottom - menuH))
 
-    new WebviewWindow('context-menu', {
+    const menuWin = new WebviewWindow('context-menu', {
       url: 'index.html?window=menu',
       title: '',
       width: menuW,
@@ -170,6 +186,96 @@ const tauriAPI = {
       focus: true,
       resizable: false,
     })
+    menuWin.once('tauri://destroyed', () => {
+      tauriEmit('context-menu-closed')
+    })
+  },
+
+  /** 关闭右键菜单窗口（选中菜单项后由主窗口调用，以便桌宠恢复移动） */
+  async closeContextMenu() {
+    const existing = await WebviewWindow.getByLabel('context-menu')
+    if (existing) await existing.destroy()
+  },
+
+  /** 打开气泡窗口：传入 petBounds 时显示在桌宠上方并跟随；否则显示在光标附近 */
+  async openBubbleWindow(
+    text: string,
+    options?: { action?: string; content?: string; petBounds?: { x: number; y: number; width: number; height: number } },
+  ) {
+    const existing = await WebviewWindow.getByLabel('bubble')
+    if (existing) await existing.destroy()
+
+    const bubbleW = 280
+    const bubbleH = 160
+    const petBounds = options?.petBounds
+    let x: number
+    let y: number
+    let refX: number
+    let refY: number
+
+    if (petBounds) {
+      refX = petBounds.x + petBounds.width / 2
+      // 宠物图片在窗口内居中，视觉头顶约在窗口顶 + 20px（PET_WINDOW_PADDING/2）
+      const petVisualTop = petBounds.y + 20
+      refY = petVisualTop
+      const sb = await tauriAPI.getWorkAreaBoundsAt(refX, refY)
+      x = Math.round(refX - bubbleW / 2)
+      y = Math.round(refY - bubbleH + 6)
+      x = Math.max(sb.left, Math.min(x, sb.right - bubbleW))
+      y = Math.max(sb.top, Math.min(y, sb.bottom - bubbleH))
+    } else {
+      const pos = await tauriAPI.getCursorPosition()
+      refX = pos.x
+      refY = pos.y
+      const sb = await tauriAPI.getWorkAreaBoundsAt(refX, refY)
+      x = Math.round(refX - bubbleW / 2)
+      y = Math.round(refY - bubbleH - 16)
+      x = Math.max(sb.left, Math.min(x, sb.right - bubbleW))
+      y = Math.max(sb.top, Math.min(y, sb.bottom - bubbleH))
+    }
+
+    let url = `index.html?window=bubble&text=${encodeURIComponent(text)}`
+    if (options?.action) url += `&action=${encodeURIComponent(options.action)}`
+    if (options?.content) url += `&content=${encodeURIComponent(options.content)}`
+
+    new WebviewWindow('bubble', {
+      url,
+      title: '',
+      width: bubbleW,
+      height: bubbleH,
+      x,
+      y,
+      transparent: true,
+      decorations: false,
+      alwaysOnTop: true,
+      skipTaskbar: true,
+      shadow: false,
+      focus: false,
+      resizable: false,
+    })
+  },
+
+  /** 关闭气泡窗口 */
+  async closeBubbleWindow() {
+    const existing = await WebviewWindow.getByLabel('bubble')
+    if (existing) await existing.destroy()
+  },
+
+  /** 更新气泡窗口位置（宠物移动时跟随） */
+  async updateBubblePosition(petX: number, petY: number, petW: number) {
+    try {
+      const bubble = await WebviewWindow.getByLabel('bubble')
+      if (!bubble) return
+      const bubbleW = 280
+      const bubbleH = 160
+      const petVisualTop = petY + 20
+      const sb = await tauriAPI.getWorkAreaBoundsAt(petX + petW / 2, petVisualTop)
+      let x = Math.round(petX + petW / 2 - bubbleW / 2)
+      let y = Math.round(petVisualTop - bubbleH + 6)
+      x = Math.max(sb.left, Math.min(x, sb.right - bubbleW))
+      y = Math.max(sb.top, Math.min(y, sb.bottom - bubbleH))
+      await bubble.setPosition(new LogicalPosition(x, y))
+    } catch {}
   },
 
   /** 计算窗口位置（紧贴宠物旁边，优先右侧，放不下则左侧） */
@@ -178,7 +284,9 @@ const tauriAPI = {
     winW: number,
     winH: number,
   ) {
-    const sb = await tauriAPI.getWorkAreaBounds()
+    const cx = petBounds.x + petBounds.width / 2
+    const cy = petBounds.y + petBounds.height / 2
+    const sb = await tauriAPI.getWorkAreaBoundsAt(cx, cy)
     const petCY = petBounds.y + petBounds.height / 2
 
     // 水平：优先右侧 → 左侧 → 屏幕内回退
@@ -213,7 +321,7 @@ const tauriAPI = {
     const w = 400, h = 560
     const pos = await tauriAPI._calcWindowPos(petBounds, w, h)
 
-    new WebviewWindow('chat', {
+    const chatWin = new WebviewWindow('chat', {
       url: 'index.html?window=chat',
       title: '聊天 - 爱弥斯',
       width: w,
@@ -226,17 +334,24 @@ const tauriAPI = {
       skipTaskbar: false,
       focus: true,
     })
+    chatWin.once('tauri://destroyed', () => {
+      tauriEmit('chat-window-closed')
+    })
   },
 
   /** 打开设置窗口 */
   async openSettingsWindow(petBounds: { x: number; y: number; width: number; height: number }) {
     const existing = await WebviewWindow.getByLabel('settings')
-    if (existing) { await existing.setFocus(); return }
+    if (existing) {
+      await existing.show()
+      await existing.setFocus()
+      return
+    }
 
     const w = 400, h = 520
     const pos = await tauriAPI._calcWindowPos(petBounds, w, h)
 
-    new WebviewWindow('settings', {
+    const settingsWin = new WebviewWindow('settings', {
       url: 'index.html?window=settings',
       title: '设置 - 爱弥斯',
       width: w,
@@ -249,6 +364,7 @@ const tauriAPI = {
       skipTaskbar: false,
       focus: true,
     })
+    settingsWin.once('tauri://error', (e) => console.error('Settings window error:', e))
   },
 
   /** 打开关于窗口 */

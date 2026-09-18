@@ -17,6 +17,7 @@ const petViewRef = ref<InstanceType<typeof PetView>>()
 let unsubMenuAction: (() => void) | null = null
 let unsubConfigChanged: (() => void) | null = null
 let unsubAreaSelected: (() => void) | null = null
+let unsubBubbleAction: (() => void) | null = null
 let unsubTray: (() => void) | null = null
 
 async function handleAction(action: string) {
@@ -59,6 +60,21 @@ onMounted(async () => {
     setConfigValue('moveBounds', bounds)
   }) as any
 
+  // 气泡点击（如「要翻译」）→ 打开聊天并自动发送
+  unsubBubbleAction = await window.bridge.onEvent('bubble-action', (e: any) => {
+    const { action: bubbleAction, content } = e.payload || {}
+    if (bubbleAction === 'translate' && content) {
+      window.bridge.getWindowBounds().then((bounds) => {
+        window.bridge.openChatWindow(bounds)
+        setTimeout(() => {
+          window.bridge.emitEvent('chat-auto-send', {
+            text: `请帮我翻译以下内容：\n${content}`,
+          })
+        }, 300)
+      })
+    }
+  }) as any
+
   // 托盘事件
   unsubTray = window.bridge.onTrayAction((action: string) => {
     switch (action) {
@@ -85,6 +101,7 @@ onUnmounted(() => {
   ;(unsubMenuAction as any)?.()
   ;(unsubConfigChanged as any)?.()
   ;(unsubAreaSelected as any)?.()
+  ;(unsubBubbleAction as any)?.()
   unsubTray?.()
 })
 </script>

@@ -170,15 +170,15 @@ onUnmounted(() => {
   position: relative;
 }
 
+/* 子菜单在项下方内联展开，避免超出 200px 窗口被裁切 */
 .submenu {
-  position: absolute;
-  left: 100%;
-  top: -6px;
-  background: var(--bg, #FFF8F0);
-  border: 2px solid var(--border, #F0D0B0);
-  border-radius: 12px;
-  padding: 6px 0;
-  min-width: 100px;
-  box-shadow: 0 4px 16px rgba(200, 168, 130, 0.4);
+  position: relative;
+  left: 0;
+  margin: 2px 0 2px 12px;
+  padding: 4px 0;
+  background: rgba(240, 208, 176, 0.2);
+  border-left: 3px solid var(--border, #F0D0B0);
+  border-radius: 0 8px 8px 0;
+  min-width: 80px;
 }
 </style>

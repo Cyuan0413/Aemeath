@@ -9,7 +9,7 @@ static CONFIG: Mutex<Option<(PathBuf, Value)>> = Mutex::new(None);
 /// 默认配置
 fn default_config() -> Value {
     serde_json::json!({
-        "scaleIndex": 3,
+        "scaleIndex": 4,
         "transparencyIndex": 0,
         "autoStartup": false,
         "clickThrough": true,
@@ -21,7 +21,12 @@ fn default_config() -> Value {
         "systemPrompt": "你是一个名叫爱弥斯的桌宠角色。\n你来自鸣潮的世界，是星炬学院的学生，同时也是歌手「飞行雪绒」。\n你性格活泼开朗、俏皮可爱，说话喜欢用语气词和颜文字。\n你称呼用户为「漂泊者」。回答要简短有趣，像朋友一样聊天。",
         "clipboardAssist": true,
         "moveBounds": null,
-        "roverGender": "male"
+        "roverGender": "male",
+        "thinkingMode": false,
+        "tavilyApiKey": "",
+        "reasoningEnabled": false,
+        "reasoningModel": "deepseek-reasoner",
+        "fallbackModel": "deepseek-chat"
     })
 }
 

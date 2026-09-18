@@ -5,6 +5,7 @@ import type { AppConfig, MotionState, MoveBounds, ScreenBounds } from '../../sha
 interface MovementOptions {
   onStateChange: (state: MotionState) => void
   onFlip: (flipped: boolean) => void
+  onMove?: (x: number, y: number) => void
   getConfig: () => AppConfig
   getWindowSize: () => number
 }
@@ -68,6 +69,8 @@ export function usePetMovement(options: MovementOptions) {
   }
 
   async function tick() {
+    if (!running) return
+
     const cfg = options.getConfig()
 
     if (state.value === 'rest') return
@@ -180,6 +183,7 @@ export function usePetMovement(options: MovementOptions) {
         x: Math.round(position.value.x),
         y: Math.round(position.value.y),
       })
+      options.onMove?.(position.value.x, position.value.y)
     } catch {}
   }
 
@@ -196,19 +200,21 @@ export function usePetMovement(options: MovementOptions) {
     }
   }
 
-  async function startMovement() {
+  async function startMovement(opts?: { skipSyncPosition?: boolean }) {
     // 先停旧循环，防止重复调用时产生多个并发循环
     stopMovement()
 
     await refreshScreenBounds()
-    try {
-      const winBounds = await window.bridge.getWindowBounds()
-      if (winBounds) {
-        position.value.x = winBounds.x
-        position.value.y = winBounds.y
+    if (!opts?.skipSyncPosition) {
+      try {
+        const winBounds = await window.bridge.getWindowBounds()
+        if (winBounds) {
+          position.value.x = winBounds.x
+          position.value.y = winBounds.y
+        }
+      } catch (e) {
+        console.error('[petMovement] getWindowBounds error:', e)
       }
-    } catch (e) {
-      console.error('[petMovement] getWindowBounds error:', e)
     }
     pickRandomTarget()
     transition('wander')

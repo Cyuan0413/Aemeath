@@ -29,6 +29,7 @@ fn main() {
             cmd::config::config_get_all,
             cmd::screen::get_screen_bounds,
             cmd::screen::get_work_area_bounds,
+            cmd::screen::get_work_area_bounds_at_point,
             cmd::screen::get_cursor_position,
             cmd::screen::get_all_displays,
             cmd::chat::chat_send,
